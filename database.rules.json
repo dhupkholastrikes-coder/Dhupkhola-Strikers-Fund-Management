@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "teamFund": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.provider == 'password'"
+    }
+  }
+}

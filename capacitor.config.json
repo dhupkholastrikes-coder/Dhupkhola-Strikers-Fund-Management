@@ -1,0 +1,15 @@
+{
+  "appId": "com.dhupkholastrikers.fundmanagement",
+  "appName": "Dhupkhola Strikers Fund Management",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "dhupkhola-strikers-c7715.web.app",
+      "dhupkhola-strikers-c7715.firebaseapp.com",
+      "www.gstatic.com",
+      "*.google.com",
+      "accounts.google.com"
+    ]
+  }
+}
