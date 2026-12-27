@@ -53,6 +53,34 @@ footer{text-align:center;color:#8a96a7;font-size:11px;padding:25px}
 .panel{box-shadow:0 8px 24px rgba(15,35,60,.045)}
 .recycle-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .recycle-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;background:#fff}
+
+/* DHUPKHOLA STRIKERS PREMIUM MOBILE UI */
+@media(max-width:640px){
+  body{background:#eef2f8;padding-bottom:88px}
+  .wrap{padding:0 12px;margin:15px auto}
+  .welcome{align-items:flex-start;flex-direction:column;gap:5px}
+  .welcome h2{font-size:21px;font-weight:850;color:#102b49}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat{border-radius:17px;padding:15px 12px;box-shadow:0 5px 18px #102b4910}
+  .stat.balance{grid-column:span 2;min-height:125px;padding:19px;background:linear-gradient(135deg,#07182c,#173e64);border:1px solid #d7ad50}
+  .stat .label{font-size:11px;font-weight:700}
+  .stat .value{font-size:21px;overflow-wrap:anywhere}
+  .stat.balance .value{font-size:29px;color:#ffe6a0}
+  .stat .sub{font-size:10px}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;flex-wrap:nowrap;gap:7px;overflow-x:auto;overflow-y:hidden;margin:0;padding:9px 10px calc(9px + env(safe-area-inset-bottom));background:#08182c;border-top:1px solid #d6ad55;box-shadow:0 -5px 22px #07182c30;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs .tab{flex:0 0 auto;white-space:nowrap;border:1px solid #ffffff25;border-radius:12px;background:#173451;color:#e5edf7;padding:11px 14px;font-size:12px;min-height:42px}
+  .tabs .tab.active{background:linear-gradient(120deg,#ffe6a0,#e4b64e);color:#102238;border-color:#f4c65e;box-shadow:0 3px 10px #f4c65e35}
+  .panel{border-radius:17px;padding:15px;margin-bottom:13px;box-shadow:0 5px 20px #102b490c}
+  .panel h3{font-size:16px;color:#102b49}
+  .row{grid-template-columns:1fr;gap:8px}
+  .field input,.field select{min-height:45px;border-radius:12px}
+  button{border-radius:12px}
+  .actions button{min-height:42px}
+  .table-wrap{border-radius:10px}
+  footer{padding:18px 10px}
+}
+
 </style>
 </head>
 <body>
