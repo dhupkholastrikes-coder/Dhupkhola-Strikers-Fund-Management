@@ -33,6 +33,10 @@ jobs:
 
       - name: Generate App Icon
         run: npx capacitor-assets generate --android
+      - name: Verify App Icon
+        run: |
+          ls -lh android/app/src/main/res/mipmap-xxxhdpi/
+      
 
       - name: Sync Android
         run: npx cap sync android
