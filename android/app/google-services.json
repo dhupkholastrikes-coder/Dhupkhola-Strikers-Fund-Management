@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "309346996536",
+    "firebase_url": "https://dhupkhola-strikers-c7715-default-rtdb.firebaseio.com",
+    "project_id": "dhupkhola-strikers-c7715",
+    "storage_bucket": "dhupkhola-strikers-c7715.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:309346996536:android:6be28a60d976ffa3fa31cd",
+        "android_client_info": {
+          "package_name": "com.dhupkholastrikers.fundmanagement"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "309346996536-htqhpl3j2k6ncdtkqet2108f2b7kt95i.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD0EW75B0Lb9m87DKQ7gQ2UX_BltRA_09U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "309346996536-htqhpl3j2k6ncdtkqet2108f2b7kt95i.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

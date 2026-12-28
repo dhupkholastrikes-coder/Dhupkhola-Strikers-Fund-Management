@@ -172,6 +172,7 @@ footer{text-align:center;color:#8a96a7;font-size:11px;padding:25px}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="native-login.js"></script>
 <script>
 const firebaseConfig={apiKey:'AIzaSyCfEvGwvXVCOah7I5x8-OSyQQNieY1CLEI',authDomain:'dhupkhola-strikers-c7715.firebaseapp.com',databaseURL:'https://dhupkhola-strikers-c7715-default-rtdb.firebaseio.com',projectId:'dhupkhola-strikers-c7715',storageBucket:'dhupkhola-strikers-c7715.firebasestorage.app',messagingSenderId:'309346996536',appId:'1:309346996536:web:9bf775d6f533bb38fa31cd',measurementId:'G-P54V36M6RF'};
 firebase.initializeApp(firebaseConfig);
@@ -252,9 +253,16 @@ async function emailPasswordLoginNow(){
 async function googleLoginNow(){
  $('loginError').textContent='';
  try{
-  const provider=new firebase.auth.GoogleAuthProvider();
-  provider.setCustomParameters({prompt:'select_account'});
-  await auth.signInWithPopup(provider);
+  if(window.NativeCapacitor && window.NativeCapacitor.isNativePlatform()){
+   const result=await window.GoogleCredential.signIn();
+   if(!result || !result.idToken)throw new Error('Google ID Token পাওয়া যায়নি।');
+   const credential=firebase.auth.GoogleAuthProvider.credential(result.idToken);
+   await auth.signInWithCredential(credential);
+  }else{
+   const provider=new firebase.auth.GoogleAuthProvider();
+   provider.setCustomParameters({prompt:'select_account'});
+   await auth.signInWithPopup(provider);
+  }
  }catch(e){
   $('loginError').textContent=authErrorMessage(e);
  }
