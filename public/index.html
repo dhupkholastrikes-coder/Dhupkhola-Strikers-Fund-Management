@@ -191,7 +191,13 @@ function togglePasswordVisibility(inputId,button){
 const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}, localTime=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const $=id=>document.getElementById(id), money=n=>'BDT ৳ '+Number(n||0).toLocaleString('en-IN'), bn=n=>Number(n||0).toLocaleString('bn-BD');
 function save(){
- localStorage.setItem(KEY,JSON.stringify(db));
+ try{
+  localStorage.setItem(KEY,JSON.stringify(db));
+ }catch(e){
+  console.warn('Local storage full; continuing with Firebase:',e);
+  const localStatus=$('cloudStatus');
+  if(localStatus)localStatus.textContent='ফোনের লোকাল স্টোরেজ পূর্ণ; অনলাইনে সংরক্ষণের চেষ্টা চলছে…';
+ }
  render();
  if(role==='admin'&&cloudReady){
   const status=$('cloudStatus');
