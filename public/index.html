@@ -343,14 +343,58 @@ function addPlayer(){if(role!=='admin'){alert('শুধু Admin প্লে�
 $('txDate').addEventListener('change',()=>$('txDate').dataset.manual='1');$('txTime').addEventListener('change',()=>$('txTime').dataset.manual='1');setInterval(()=>{if($('txDate')&&$('txDate').dataset.manual!=='1')$('txDate').value=localDate();if($('txTime')&&$('txTime').dataset.manual!=='1')$('txTime').value=localTime()},30000);
 function addTransaction(){let type=$('txType').value,amount=+$('txAmount').value,date=$('txDate').value,time=$('txTime').value,desc=$('txDesc').value.trim(),playerId=$('txPlayer').value,sponsorId=$('txSponsor').value;if(!amount||amount<=0||!date||!time){alert('টাকা, তারিখ ও সময় দিন');return}if(type==='member'&&!playerId){alert('সদস্য নির্বাচন করুন');return}if(type==='sponsor'&&!sponsorId){alert('স্পন্সর নির্বাচন করুন');return}db.transactions.push({id:Date.now(),type,amount,date,time,desc:desc||(type==='expense'?'ফান্ড থেকে খরচ':type==='sponsor'?'স্পন্সর জমা':type==='member'?'সদস্য চাঁদা':'ফান্ডে জমা'),playerId:(type==='member'||type==='expense')?playerId:'',sponsorId:type==='sponsor'?sponsorId:'',method:$('txMethod').value});$('txAmount').value='';$('txDesc').value='';$('txDate').value=localDate();$('txTime').value=localTime();$('txDate').dataset.manual='0';$('txTime').dataset.manual='0';save()}
 function addDue(){let playerId=$('duePlayer').value,period=$('dueWeek').value.trim(),amount=+$('dueAmount').value,date=$('dueDate').value;if(!playerId||!period||!amount||!date){alert('সব তথ্য পূরণ করুন');return}db.dues.push({id:Date.now(),playerId,period,amount,date,paid:false});$('dueWeek').value='';$('dueAmount').value='';save()}
-function payDue(id){
- let d=db.dues.find(x=>x.id===id);if(!d||d.paid)return;
- let method=prompt('পেমেন্ট মাধ্যম লিখুন: বিকাশ / নগদ / রকেট / ব্যাংক / ক্যাশ','ক্যাশ');if(!method)return;
- let date=prompt('পরিশোধের তারিখ (YYYY-MM-DD)',localDate());if(!date)return;let time=prompt('পরিশোধের সময় (HH:MM)',localTime());if(!time)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){alert('সঠিক সময় দিন');return}
- d.paid=true;d.paidDate=date;d.method=method;
- const tx={id:Date.now(),type:'member',amount:d.amount,date,time,desc:'বকেয়া পরিশোধ - '+d.period,playerId:d.playerId,method};
- db.transactions.push(tx);d.transactionId=tx.id;save();
+
+
+function openEditModal(title,html,submit){
+ $('modalTitle').textContent=title;
+ $('modalBody').innerHTML=`<form id="editForm">${html}<div class="row"><button type="submit" class="primary">সংরক্ষণ করুন</button><button type="button" class="lightbtn" onclick="closeModal()">বাতিল</button></div></form>`;
+ $('modal').style.display='grid';
+ $('editForm').addEventListener('submit',e=>{e.preventDefault();submit()});
 }
+function editNow(dateId,timeId){
+ if($(dateId))$(dateId).value=localDate();
+ if($(timeId))$(timeId).value=localTime();
+}
+function editDateValid(v){return /^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))}
+function editTimeValid(v){return /^([01]\d|2[0-3]):[0-5]\d$/.test(v)}
+function readEditImage(inputId,callback){
+ const f=$(inputId).files[0];
+ if(!f){callback(undefined);return}
+ if(!f.type||!f.type.startsWith('image/')){alert('শুধু ছবি ফাইল নির্বাচন করুন');return}
+ const r=new FileReader();
+ r.onload=()=>callback(r.result);
+ r.onerror=()=>alert('ছবি পড়া যায়নি');
+ r.readAsDataURL(f);
+}
+function editMethodOptions(current){
+ const a=['ক্যাশ','বিকাশ','নগদ','রকেট','ব্যাংক'];
+ if(current&&!a.includes(current))a.push(current);
+ return a.map(x=>`<option value="${esc(x)}" ${x===current?'selected':''}>${esc(x)}</option>`).join('');
+}
+function toggleEditTxFields(){
+ const type=$('editTxType').value;
+ $('editTxPlayerWrap').classList.toggle('hidden',type!=='member');
+ $('editTxSponsorWrap').classList.toggle('hidden',type!=='sponsor');
+}
+
+function payDue(id){
+ if(role!=='admin')return;
+ const d=db.dues.find(x=>x.id===id);if(!d||d.paid)return;
+ openEditModal('বকেয়া পরিশোধ',`
+  <div class="field"><label>পেমেন্ট মাধ্যম</label><select id="payMethod">${editMethodOptions('ক্যাশ')}</select></div>
+  <div class="field"><label>পরিশোধের তারিখ</label><input id="payDate" type="date" value="${localDate()}" required></div>
+  <div class="field"><label>পরিশোধের সময়</label><input id="payTime" type="time" value="${localTime()}" required></div>
+  <button type="button" class="lightbtn" onclick="editNow('payDate','payTime')">বর্তমান তারিখ ও সময় নিন</button>
+ `,()=>{
+  const method=$('payMethod').value,date=$('payDate').value,time=$('payTime').value;
+  if(!editDateValid(date)){alert('সঠিক তারিখ দিন');return}
+  if(!editTimeValid(time)){alert('সঠিক সময় দিন');return}
+  d.paid=true;d.paidDate=date;d.method=method;
+  const tx={id:Date.now(),type:'member',amount:d.amount,date,time,desc:'বকেয়া পরিশোধ - '+d.period,playerId:d.playerId,method};
+  db.transactions.push(tx);d.transactionId=tx.id;save();closeModal();
+ });
+}
+
 function render(){let inc=db.transactions.filter(t=>t.type!=='expense').reduce((s,t)=>s+t.amount,0),out=db.transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);$('balance').textContent=balanceVisible?money(inc-out):'৳ ••••••';if($('balanceHint'))$('balanceHint').textContent=balanceVisible?'ব্যালেন্স লুকাতে ট্যাপ করুন':'ব্যালেন্স দেখতে ট্যাপ করুন';$('income').textContent=money(inc);$('expense').textContent=money(out);$('memberCount').textContent=bn(db.players.length);
 let opts='<option value="">সদস্য নির্বাচন</option>'+db.players.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.id})</option>`).join('');$('txPlayer').innerHTML=opts;$('duePlayer').innerHTML=opts;
 $('txSponsor').innerHTML='<option value="">স্পন্সর নির্বাচন</option>'+db.sponsors.map(s=>`<option value="${s.id}">${esc(s.name)} (${s.id})</option>`).join('');
@@ -364,7 +408,26 @@ $('playerRows').innerHTML=db.players.map((p,index)=>{let total=db.transactions.f
 $('sponsorRows').innerHTML=db.sponsors.map(s=>{let total=db.transactions.filter(t=>t.type==='sponsor'&&t.sponsorId===s.id).reduce((a,t)=>a+t.amount,0);return `<tr><td><div class="player"><img class="avatar" src="${s.photo||''}" onerror="this.style.display='none'"><b>${esc(s.name)}</b></div></td><td>${s.id}</td><td>${s.kind==='company'?'কোম্পানি':'ব্যক্তি'}</td><td class="amount-in">${money(total)}</td><td><button class="lightbtn" onclick="showSponsorStatement('${s.id}')">স্টেটমেন্ট</button> ${role==='admin'?`<button class="lightbtn" onclick="editSponsor('${s.id}')">প্রোফাইল এডিট</button> <button class="lightbtn" onclick="resetSponsorAccount('${s.id}')">হিসাব রিসেট</button> <button class="danger" onclick="removeSponsor('${s.id}')">ডিলেট</button>`:'—'}</td></tr>`}).join('')||'<tr><td colspan="5" class="empty">কোনো স্পন্সর যোগ করা হয়নি</td></tr>';
 $('dueRows').innerHTML=db.dues.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(d=>`<tr><td>${esc(playerName(d.playerId))}</td><td>${esc(d.period)}</td><td>${d.date}</td><td>${money(d.amount)}</td><td><span class="pill ${d.paid?'':'pending'}">${d.paid?'পরিশোধিত':'বকেয়া'}</span></td><td>${!d.paid&&role==='admin'?`<button class="primary" onclick="payDue(${d.id})">Paid করুন</button>`:d.paid?`<small>${d.paidDate} · ${esc(d.method)}</small>`:'—'} ${role==='admin'?`<button class="lightbtn" onclick="editDue(${d.id})">এডিট</button> <button class="danger" onclick="deleteDue(${d.id})">ডিলেট</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">কোনো বকেয়া নেই</td></tr>';renderReport();renderTrash()}
 function addSponsor(){if(role!=='admin')return;let name=$('sname').value.trim(),kind=$('sKind').value,f=$('simage').files[0];if(!name){alert('স্পন্সরের নাম লিখুন');return}if(f&&!f.type.startsWith('image/')){alert('শুধু ছবি ফাইল আপলোড করুন');return}const finish=photo=>{db.sponsors.push({id:'SP-'+String(Date.now()).slice(-6),name,kind,photo});$('sname').value='';$('simage').value='';save();alert('স্পন্সর সফলভাবে যোগ হয়েছে')};if(f){let r=new FileReader();r.onload=()=>finish(r.result);r.onerror=()=>alert('ছবি পড়া যায়নি');r.readAsDataURL(f)}else finish('')}
-function editSponsor(id){if(role!=='admin')return;const s=db.sponsors.find(x=>x.id===id);if(!s)return;const n=prompt('স্পন্সর / কোম্পানির নতুন নাম',s.name);if(n===null)return;const name=n.trim();if(!name){alert('নাম খালি রাখা যাবে না');return}const kind=prompt('ধরন লিখুন: person অথবা company',s.kind||'person');if(kind===null)return;if(!['person','company'].includes(kind.trim())){alert('person অথবা company লিখুন');return}const change=confirm('ছবি / লোগো পরিবর্তন করবেন? OK চাপুন।');const apply=photo=>{s.name=name;s.kind=kind.trim();if(photo!==undefined)s.photo=photo;save();alert('স্পন্সর প্রোফাইল আপডেট হয়েছে')};if(!change){apply();return}const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;if(!f.type.startsWith('image/')){alert('শুধু ছবি ফাইল নির্বাচন করুন');return}const r=new FileReader();r.onload=()=>apply(r.result);r.onerror=()=>alert('ছবি পড়া যায়নি');r.readAsDataURL(f)};inp.click()}
+
+function editSponsor(id){
+ if(role!=='admin')return;
+ const s=db.sponsors.find(x=>x.id===id);if(!s)return;
+ openEditModal('স্পন্সর প্রোফাইল এডিট',`
+  <div class="field"><label>স্পন্সর / কোম্পানির নাম</label><input id="editSponsorName" value="${esc(s.name)}" required></div>
+  <div class="field"><label>ধরন</label><select id="editSponsorKind"><option value="person" ${s.kind!=='company'?'selected':''}>ব্যক্তি</option><option value="company" ${s.kind==='company'?'selected':''}>কোম্পানি</option></select></div>
+  <div class="field"><label>নতুন ছবি / লোগো (ঐচ্ছিক)</label><input id="editSponsorPhoto" type="file" accept="image/*"></div>
+  <small class="muted">নতুন ছবি না দিলে আগের ছবিটি থাকবে।</small>
+ `,()=>{
+  const name=$('editSponsorName').value.trim();
+  if(!name){alert('নাম খালি রাখা যাবে না');return}
+  const kind=$('editSponsorKind').value;
+  readEditImage('editSponsorPhoto',photo=>{
+   s.name=name;s.kind=kind;if(photo!==undefined)s.photo=photo;
+   save();closeModal();alert('স্পন্সর প্রোফাইল আপডেট হয়েছে');
+  });
+ });
+}
+
 function showSponsorStatement(id){const s=db.sponsors.find(x=>x.id===id);if(!s)return;const rows=db.transactions.filter(t=>t.type==='sponsor'&&t.sponsorId===id).sort((a,b)=>a.date.localeCompare(b.date)),total=rows.reduce((a,t)=>a+t.amount,0);$('sponsorStatement').classList.remove('hidden');$('sponsorStatementTitle').textContent=s.name+' — '+s.id+' এর স্টেটমেন্ট';$('sponsorStatementRows').innerHTML=rows.map(t=>`<tr><td>${t.date}</td><td>${esc(t.time||'—')}</td><td>${esc(t.desc)}</td><td>${esc(t.method)}</td><td class="amount-in">${money(t.amount)}</td><td>${role==='admin'?`<button class="lightbtn" onclick="editTransaction(${t.id})">এডিট</button> <button class="danger" onclick="deleteTransaction(${t.id})">ডিলেট</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">কোনো স্পন্সর জমার তথ্য নেই</td></tr>';$('sponsorStatementTotal').textContent=money(total);$('sponsorStatement').scrollIntoView({behavior:'smooth'})}
 function resetSponsorAccount(id){if(role!=='admin')return;const s=db.sponsors.find(x=>x.id===id);if(!s||!confirm(s.name+'-এর সব স্পন্সর জমার হিসাব মুছে রিসেট করবেন?'))return;db.transactions.filter(t=>t.type==='sponsor'&&t.sponsorId===id).forEach(t=>moveToTrash('transaction',t));db.transactions=db.transactions.filter(t=>!(t.type==='sponsor'&&t.sponsorId===id));save()}
 function moveToTrash(type,item){db.trash=db.trash||[];db.trash.push({trashId:'TR-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),type,item:JSON.parse(JSON.stringify(item)),deletedAt:new Date().toISOString()})}
@@ -377,70 +440,89 @@ function showStatement(id){let p=db.players.find(x=>x.id===id);if(!p)return;curr
 
 function renderReport(){if(!$('reportDate').value)return;let d=new Date($('reportDate').value+'T12:00:00'),period=$('reportPeriod').value;let list=db.transactions.filter(t=>{let x=new Date(t.date+'T12:00:00');if(period==='year')return x.getFullYear()===d.getFullYear();if(period==='month')return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth();let start=new Date(d);start.setDate(d.getDate()-((d.getDay()+6)%7));let end=new Date(start);end.setDate(start.getDate()+7);return x>=start&&x<end});let i=list.filter(t=>t.type!=='expense').reduce((s,t)=>s+t.amount,0),o=list.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);$('rIncome').textContent=money(i);$('rExpense').textContent=money(o);$('rNet').textContent=money(i-o);$('rCount').textContent=bn(list.length);$('reportRows').innerHTML=list.length?list.sort((a,b)=>b.date.localeCompare(a.date)).map(t=>`<tr><td>${t.date}</td><td>${esc(t.time||'—')}</td><td>${esc(t.desc)}</td><td>${typeName(t.type)}</td><td>${esc(t.method)}</td><td class="${t.type==='expense'?'amount-out':'amount-in'}">${money(t.amount)}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">এই সময়সীমায় কোনো লেনদেন নেই</td></tr>'}
 
+
 function editPlayer(id){
  if(role!=='admin')return;
  const p=db.players.find(x=>x.id===id);if(!p)return;
- const n=prompt('প্লেয়ারের নতুন নাম',p.name);if(n===null)return;
- const name=n.trim();if(!name){alert('নাম খালি রাখা যাবে না');return}
- const raw=prompt('সাপ্তাহিক চাঁদা (BDT)',String(p.fee||0));if(raw===null)return;
- const fee=Number(raw);if(!Number.isFinite(fee)||fee<0){alert('সঠিক টাকা দিন');return}
- const changePhoto=confirm('প্লেয়ারের ছবি পরিবর্তন করতে চান? OK চাপলে ছবি নির্বাচন করতে পারবেন। Cancel চাপলে বর্তমান ছবি থাকবে।');
- const apply=photo=>{p.name=name;p.fee=fee;if(photo!==undefined)p.photo=photo;save();alert('প্লেয়ারের প্রোফাইল আপডেট হয়েছে')};
- if(!changePhoto){apply();return}
- const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
- inp.onchange=()=>{const file=inp.files&&inp.files[0];if(!file)return;if(!file.type.startsWith('image/')){alert('শুধু ছবি ফাইল নির্বাচন করুন');return}
- const reader=new FileReader();reader.onload=()=>apply(reader.result);reader.onerror=()=>alert('ছবি পড়া যায়নি');reader.readAsDataURL(file)};
- inp.click();
+ openEditModal('প্লেয়ার প্রোফাইল এডিট',`
+  <div class="field"><label>প্লেয়ারের নাম</label><input id="editPlayerName" value="${esc(p.name)}" required></div>
+  <div class="field"><label>সাপ্তাহিক চাঁদা (BDT)</label><input id="editPlayerFee" type="number" min="0" step="0.01" value="${Number(p.fee||0)}" required></div>
+  <div class="field"><label>নতুন ছবি (ঐচ্ছিক)</label><input id="editPlayerPhoto" type="file" accept="image/*"></div>
+  <small class="muted">নতুন ছবি না দিলে আগের ছবিটি থাকবে।</small>
+ `,()=>{
+  const name=$('editPlayerName').value.trim(),fee=Number($('editPlayerFee').value);
+  if(!name){alert('নাম খালি রাখা যাবে না');return}
+  if(!Number.isFinite(fee)||fee<0){alert('সঠিক টাকা দিন');return}
+  readEditImage('editPlayerPhoto',photo=>{
+   p.name=name;p.fee=fee;if(photo!==undefined)p.photo=photo;
+   save();closeModal();alert('প্লেয়ারের প্রোফাইল আপডেট হয়েছে');
+  });
+ });
 }
+
 function resetPlayerAccount(id){if(role!=='admin')return;let p=db.players.find(x=>x.id===id);if(!p||!confirm(p.name+'-এর সব জমার হিসাব ও বকেয়া মুছে রিসেট করবেন?'))return;db.transactions.filter(t=>t.playerId===id).forEach(t=>moveToTrash('transaction',t));db.dues.filter(d=>d.playerId===id).forEach(d=>moveToTrash('due',d));db.transactions=db.transactions.filter(t=>t.playerId!==id);db.dues=db.dues.filter(d=>d.playerId!==id);save()}
+
 function editTransaction(id){
  if(role!=='admin')return;
  const t=db.transactions.find(x=>x.id===id);if(!t)return;
  const types=[['member','সদস্য চাঁদা'],['sponsor','স্পন্সর জমা'],['other','অন্যান্য জমা'],['expense','খরচ']];
- const typeText=types.map((x,i)=>(i+1)+'. '+x[1]).join('\n');
- const choice=prompt('হিসাবের ধরন পরিবর্তন করতে নম্বর লিখুন:\n'+typeText+'\n\nবর্তমান: '+(types.findIndex(x=>x[0]===t.type)+1),String(types.findIndex(x=>x[0]===t.type)+1));
- if(choice===null)return;const ti=Number(choice)-1;if(!Number.isInteger(ti)||!types[ti]){alert('সঠিক ধরন নির্বাচন করুন');return}
- const type=types[ti][0];
- let playerId=t.playerId||'';
- if(type==='sponsor'){
-  const sponsors=db.sponsors;if(!sponsors.length){alert('আগে স্পন্সর যোগ করুন');return}
-  const options=sponsors.map((x,i)=>(i+1)+'. '+x.name+' ('+x.id+')').join('\\n');
-  const current=Math.max(0,sponsors.findIndex(x=>x.id===t.sponsorId));
-  const pick=prompt('স্পন্সর নির্বাচন করুন:\\n'+options+'\\n\\nবর্তমান: '+(current+1),String(current+1));
-  if(pick===null)return;const si=Number(pick)-1;if(!Number.isInteger(si)||!sponsors[si]){alert('সঠিক স্পন্সর নির্বাচন করুন');return}
-  t.sponsorId=sponsors[si].id;playerId='';
- }else if(type==='member'){
-  t.sponsorId='';const players=db.players;if(!players.length){alert('আগে সদস্য যোগ করুন');return}
-  const options=players.map((p,i)=>(i+1)+'. '+p.name+' ('+p.id+')').join('\n');
-  const current=Math.max(0,players.findIndex(p=>p.id===playerId));
-  const pick=prompt('সদস্য নির্বাচন করুন:\n'+options+'\n\nবর্তমান: '+(current+1),String(current+1));
-  if(pick===null)return;const pi=Number(pick)-1;if(!Number.isInteger(pi)||!players[pi]){alert('সঠিক সদস্য নির্বাচন করুন');return}playerId=players[pi].id;
- }else playerId='';
- const raw=prompt('পরিমাণ (BDT)',String(t.amount));if(raw===null)return;const amount=Number(raw);
- if(!Number.isFinite(amount)||amount<=0){alert('সঠিক পরিমাণ দিন');return}
- const date=prompt('তারিখ (YYYY-MM-DD)',t.date);if(date===null)return;
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date))){alert('সঠিক তারিখ দিন');return}
- const time=prompt('সময় (HH:MM)',t.time||'12:00');if(time===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){alert('সঠিক সময় দিন (HH:MM)');return}
- const desc=prompt('বিবরণ',t.desc||'');if(desc===null)return;
- const method=prompt('পেমেন্ট মাধ্যম',t.method||'ক্যাশ');if(method===null)return;
- t.type=type;t.playerId=playerId;if(type==='member')t.sponsorId='';t.amount=amount;t.date=date;t.time=time;t.desc=desc.trim();t.method=method.trim();save();alert('হিসাব আপডেট হয়েছে');
+ const typeOptions=types.map(x=>`<option value="${x[0]}" ${t.type===x[0]?'selected':''}>${x[1]}</option>`).join('');
+ const playerOptions='<option value="">সদস্য নির্বাচন</option>'+db.players.map(x=>`<option value="${esc(x.id)}" ${t.playerId===x.id?'selected':''}>${esc(x.name)} (${esc(x.id)})</option>`).join('');
+ const sponsorOptions='<option value="">স্পন্সর নির্বাচন</option>'+db.sponsors.map(x=>`<option value="${esc(x.id)}" ${t.sponsorId===x.id?'selected':''}>${esc(x.name)} (${esc(x.id)})</option>`).join('');
+ openEditModal('লেনদেন এডিট',`
+  <div class="field"><label>হিসাবের ধরন</label><select id="editTxType" onchange="toggleEditTxFields()">${typeOptions}</select></div>
+  <div class="field" id="editTxPlayerWrap"><label>সদস্য</label><select id="editTxPlayer">${playerOptions}</select></div>
+  <div class="field" id="editTxSponsorWrap"><label>স্পন্সর</label><select id="editTxSponsor">${sponsorOptions}</select></div>
+  <div class="field"><label>পরিমাণ (BDT)</label><input id="editTxAmount" type="number" min="0.01" step="0.01" value="${Number(t.amount)}" required></div>
+  <div class="field"><label>তারিখ</label><input id="editTxDate" type="date" value="${esc(t.date||localDate())}" required></div>
+  <div class="field"><label>সময়</label><input id="editTxTime" type="time" value="${esc(t.time||localTime())}" required></div>
+  <button type="button" class="lightbtn" onclick="editNow('editTxDate','editTxTime')">বর্তমান তারিখ ও সময় নিন</button>
+  <div class="field"><label>পেমেন্ট মাধ্যম</label><select id="editTxMethod">${editMethodOptions(t.method||'ক্যাশ')}</select></div>
+  <div class="field"><label>বিবরণ</label><input id="editTxDesc" value="${esc(t.desc||'')}"></div>
+ `,()=>{
+  const type=$('editTxType').value,amount=Number($('editTxAmount').value);
+  const date=$('editTxDate').value,time=$('editTxTime').value;
+  const playerId=$('editTxPlayer').value,sponsorId=$('editTxSponsor').value;
+  if(!Number.isFinite(amount)||amount<=0){alert('সঠিক পরিমাণ দিন');return}
+  if(!editDateValid(date)){alert('সঠিক তারিখ দিন');return}
+  if(!editTimeValid(time)){alert('সঠিক সময় দিন');return}
+  if(type==='member'&&!playerId){alert('সদস্য নির্বাচন করুন');return}
+  if(type==='sponsor'&&!sponsorId){alert('স্পন্সর নির্বাচন করুন');return}
+  t.type=type;t.playerId=type==='member'?playerId:'';
+  t.sponsorId=type==='sponsor'?sponsorId:'';
+  t.amount=amount;t.date=date;t.time=time;
+  t.desc=$('editTxDesc').value.trim();t.method=$('editTxMethod').value;
+  save();closeModal();alert('হিসাব আপডেট হয়েছে');
+ });
+ toggleEditTxFields();
 }
+
 function deleteTransaction(id){if(role==='admin'&&confirm('এই লেনদেন রিসাইকেল বিনে পাঠাবেন?')){const t=db.transactions.find(x=>x.id===id);if(t)moveToTrash('transaction',t);db.transactions=db.transactions.filter(t=>t.id!==id);save()}}
+
 function editDue(id){
- if(role!=='admin')return;const d=db.dues.find(x=>x.id===id);if(!d)return;
- const period=prompt('সময়কাল',d.period);if(period===null)return;
- const raw=prompt('বকেয়া (BDT)',String(d.amount));if(raw===null)return;const amount=Number(raw);
- if(!Number.isFinite(amount)||amount<=0){alert('সঠিক টাকা দিন');return}
- const date=prompt('বকেয়া তৈরির তারিখ (YYYY-MM-DD)',d.date);if(date===null)return;
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){alert('সঠিক তারিখ দিন');return}
- d.period=period.trim();d.amount=amount;d.date=date;
- if(d.paid){
-  const linked=db.transactions.find(t=>t.id===d.transactionId)||
-   db.transactions.find(t=>t.playerId===d.playerId&&t.type==='member'&&t.desc==='বকেয়া পরিশোধ - '+d.period);
-  if(linked){linked.amount=amount;linked.desc='বকেয়া পরিশোধ - '+d.period}
- }
- save();alert('বকেয়ার হিসাব আপডেট হয়েছে');
+ if(role!=='admin')return;
+ const d=db.dues.find(x=>x.id===id);if(!d)return;
+ openEditModal('বকেয়া এডিট',`
+  <div class="field"><label>সময়কাল</label><input id="editDuePeriod" value="${esc(d.period)}" required></div>
+  <div class="field"><label>বকেয়া (BDT)</label><input id="editDueAmount" type="number" min="0.01" step="0.01" value="${Number(d.amount)}" required></div>
+  <div class="field"><label>বকেয়া তৈরির তারিখ</label><input id="editDueDate" type="date" value="${esc(d.date)}" required></div>
+ `,()=>{
+  const period=$('editDuePeriod').value.trim(),amount=Number($('editDueAmount').value),date=$('editDueDate').value;
+  if(!period){alert('সময়কাল লিখুন');return}
+  if(!Number.isFinite(amount)||amount<=0){alert('সঠিক টাকা দিন');return}
+  if(!editDateValid(date)){alert('সঠিক তারিখ দিন');return}
+  const oldPeriod=d.period;
+  let linked=null;
+  if(d.paid){
+   linked=db.transactions.find(t=>t.id===d.transactionId)||
+    db.transactions.find(t=>t.playerId===d.playerId&&t.type==='member'&&t.desc==='বকেয়া পরিশোধ - '+oldPeriod);
+  }
+  d.period=period;d.amount=amount;d.date=date;
+  if(linked){linked.amount=amount;linked.desc='বকেয়া পরিশোধ - '+period}
+  save();closeModal();alert('বকেয়ার হিসাব আপডেট হয়েছে');
+ });
 }
+
 function deleteDue(id){if(role==='admin'&&confirm('বকেয়া রেকর্ড রিসাইকেল বিনে পাঠাবেন?')){const d=db.dues.find(x=>x.id===id);if(d)moveToTrash('due',d);db.dues=db.dues.filter(d=>d.id!==id);save()}}
 
 
